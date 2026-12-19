@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#070607">
+  <meta name="description" content="Портфолио dep — разработчика и креативного технолога. Веб-интерфейсы, игры, эксперименты с графикой и инженерные проекты.">
+  <title>dep — Creative Developer</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link href="style.css" rel="stylesheet">
+  <script src="lily.js" defer></script>
+  <script src="cases.js" defer></script>
+  <script src="ascii.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="study.js" defer></script>
+  <script src="effects.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="github" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.57.1.78-.25.78-.55l-.02-2.14c-3.2.7-3.87-1.36-3.87-1.36-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.09 1.76 1.19 1.76 1.19 1.03 1.75 2.7 1.24 3.35.95.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.27-5.24-5.68 0-1.25.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.16 1.18a10.95 10.95 0 0 1 5.76 0c2.19-1.49 3.15-1.18 3.15-1.18.63 1.59.24 2.76.12 3.05a4.44 4.44 0 0 1 1.18 3.09c0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14l-.01 3.13c0 .3.2.66.79.55A11.5 11.5 0 0 0 12 .7Z"/>
+    </symbol>
+    <symbol id="telegram" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M2.32 10.61 20.96 3c1.29-.5 2.17.17 1.9 1.7L19.7 19.86c-.23 1.07-.99 1.53-2.15.87l-5.92-4.39c-.79-.54-.59-.99-.03-1.51l6.86-6.39c.37-.35.04-.55-.4-.26L8.12 14.4c-.62.37-1.1.42-1.96.16l-4.03-1.27c-1.84-.56-1.76-1.82.19-2.68Z"/>
+    </symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  </svg>
+  <a href="#cases" class="skip">К проектам</a>
+  <canvas id="drift" aria-hidden="true"></canvas>
+  <header class="header wrap">
+    <a class="brand" href="#home" aria-label="dep, на главную"><img src="assets/mark.svg" alt="" width="41" height="41">dep</a>
+    <nav id="navigation" aria-label="По странице">
+      <a href="#home" aria-current="location">Главная</a>
+      <a href="#cases">Кейсы</a>
+      <a href="#engineering">Инженерия</a>
+      <a href="#contact">Контакты</a>
+    </nav>
+    <button id="sound" class="micro" aria-pressed="false" aria-label="Фоновый звук">
+      <span class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span>Звук <b>выкл</b></span>
+    </button>
+    <button id="menu" aria-expanded="false" aria-controls="navigation" aria-label="Меню"><i></i><i></i></button>
+  </header>
+  <main>
+    <section id="home" class="hero" aria-label="Обо мне">
+      <div class="art" aria-hidden="true">
+        <canvas id="lily" width="1000" height="1100"></canvas>
+      </div>
+      <div class="wrap hero-in">
+        <div class="intro">
+          <div class="status micro"><i></i>Открыт к проектам</div>
+          <h1 lang="en"><span>Creative</span> <span>Developer<i>.</i></span></h1>
+          <p>Я dep — разработчик и креативный технолог.<br>Создаю сайты, игры и инженерные проекты.</p>
+          <div class="actions">
+            <a href="#cases" class="cta ripple">Смотреть кейсы <svg class="down"><use href="#arrow"/></svg></a>
+            <a class="social" href="https://github.com/bananamaxsad-code" aria-label="GitHub"><svg><use href="#github"/></svg></a>
+            <a class="social" href="https://t.me/qasxq" aria-label="Telegram"><svg><use href="#telegram"/></svg></a>
+          </div>
+        </div>
+        <div class="annotation micro" aria-hidden="true">
+          <svg viewBox="0 0 20 77" lang="ja" aria-label="彼岸花">
+            <path d="M6 1 1 6m5-1-5 7m3-3v10m8-18v10m-4 8c4-1 8-5 9-10H8m-2 9c2-3 2-9 2-13l10-1-1 3m-7 3q3 7 9 8M3 27v4h14v-4m-7-2v6M1 43q3-4 3-9h14M7 37h10M5 40h14m-7-3v7M1 55h18m-13-3 1 6m7-6-1 6M8 59l-7 8m4-4v9m6-13v9q0 3 3 3h4l1-4m-8-2 7-5"/>
+          </svg>
+          <i></i>Lycoris radiata
+        </div>
+        <div class="hero-foot micro">
+          <a href="#cases" class="scroll"><span></span>Scroll</a>
+          <button id="lens" class="micro" aria-label="Курсор-прицел Lens" aria-pressed="true">
+            <svg viewBox="0 0 20 20"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5M7 18H2v-5M7 10h6m-3-3v6"/></svg>
+            Lens <b>on</b>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="wrap section" id="cases" aria-labelledby="case-title">
+      <div class="rule"></div>
+      <div class="section-head" data-reveal>
+        <h2 id="case-title">Избранные кейсы<sup></sup></h2>
+        <div class="modes" role="group" aria-label="Вид кейсов">
+          <button class="ripple micro" data-mode="case" aria-pressed="true">Case</button>
+          <button class="ripple micro" data-mode="raw" aria-pressed="false">Raw</button>
+        </div>
+      </div>
+      <div id="projects" data-view="auto"></div>
+    </section>
+    <section class="wrap section" id="engineering" aria-labelledby="eng-title">
+      <div class="rule"></div>
+      <div class="eng-layout">
+        <div data-reveal>
+          <h2 id="eng-title">Инженерия</h2>
+          <figure class="study">
+            <canvas id="study" width="570" height="340" aria-label="Вращающаяся объёмная модель цветка из точек"></canvas>
+            <figcaption class="micro">Lycoris &nbsp; / &nbsp; <span>3D</span></figcaption>
+            <button id="pause" class="icon-btn ripple" aria-label="Остановить вращение"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+          </figure>
+        </div>
+        <div class="stack" data-reveal>
+          <article>
+            <h3>Веб-разработка</h3>
+            <p>Собираю интерфейсы из компонентов. Проверяю навигацию с клавиатуры, загрузку на мобильных и поведение форм при ошибках.</p>
+            <small>TypeScript / React / Node.js</small>
+          </article>
+          <article>
+            <h3>Графика и игры</h3>
+            <p>Экспериментирую со светом, шейдерами и системами частиц. В играх отвечаю за физику движения и логику уровней.</p>
+            <small>WebGL / Three.js / Canvas / Godot</small>
+          </article>
+          <article>
+            <h3>Инженерные соревнования</h3>
+            <p>В команде «Новаторы» работаю над задачами CASE-IN. Перевожу расчёты в интерактивные модели для защиты проекта.</p>
+            <small>Python / NumPy / Figma</small>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section class="wrap section" id="contact" aria-labelledby="contact-title">
+      <div class="rule"></div>
+      <div class="contact-in" data-reveal>
+        <h2 id="contact-title">Обсудим проект?</h2>
+        <div class="contact-row">
+          <a class="cta ripple" href="https://t.me/qasxq">Написать в Telegram <svg><use href="#external"/></svg></a>
+          <div class="email"><a href="mailto:bananamaxsad@mail.ru">bananamaxsad@mail.ru</a>
+            <button id="copy" class="icon-btn ripple" aria-label="Скопировать почту"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V5q0-2-2-2H5Q3 3 3 5v8q0 2 2 2h1"/></svg></button>
+            <span role="status"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div class="signature"><span>made by dep</span><canvas id="blood" aria-hidden="true"></canvas></div>
+    <a href="https://github.com/bananamaxsad-code">GitHub <svg><use href="#external"/></svg></a>
+    <a href="#home">Наверх <svg class="up"><use href="#arrow"/></svg></a>
+  </footer>
+  <dialog id="case-modal" aria-labelledby="modal-title">
+    <div class="modal-in">
+      <div class="modal-top">
+        <span class="micro"></span>
+        <button aria-label="Закрыть" autofocus class="icon-btn ripple"><svg><use href="#close"/></svg></button>
+      </div>
+      <div id="modal-body"></div>
+      <button id="next-case" class="cta ripple">Следующий кейс <svg><use href="#arrow"/></svg></button>
+    </div>
+  </dialog>
+  <div id="reticle" aria-hidden="true"><i></i></div>
+</body>
+</html>

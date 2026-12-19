@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+<defs>
+ <pattern id="grid" patternUnits="userSpaceOnUse" width="48" height="48">
+  <path d="M48 0H0V48" stroke="#5a5560" fill="none"/>
+ </pattern>
+ <linearGradient id="metal" x2="0" y2="1">
+  <stop stop-color="#7b7476"/><stop offset=".23" stop-color="#31303b"/><stop offset=".34" stop-color="#fdf4ec"/><stop offset=".57" stop-color="#5c5657"/><stop offset=".85" stop-color="#211c22"/><stop offset="1" stop-color="#8c4244"/>
+ </linearGradient>
+ <linearGradient id="face" x2=".7" y2="1">
+  <stop stop-color="#fc3533"/><stop offset=".45" stop-color="#9e1112"/><stop offset=".8" stop-color="#34090b"/><stop offset="1" stop-color="#ee221d"/>
+ </linearGradient>
+ <linearGradient id="steel" x1="0" y1="0" x2="1" y2=".5">
+  <stop stop-color="#302528"/><stop offset=".55" stop-color="#d5c8bf"/><stop offset=".56" stop-color="#fff5e3"/><stop offset="1" stop-color="#66606c"/>
+ </linearGradient>
+ <radialGradient id="black"><stop stop-color="#3b2e32"/><stop offset="1" stop-color="#100f16"/></radialGradient>
+ <g id="blade">
+   <path d="M-11-89Q53-187 10-320L58-313Q132-181 5-83Z" fill="url(#steel)" stroke="#352830" stroke-width="2"/>
+   <path d="M58-313Q125-205 5-83M49-312Q122-199 5-83M21-314Q54-187-6-88" fill="none" stroke="#fff1de"/>
+ </g>
+ <g id="fan">
+  <use href="#blade" transform="rotate(0)"/>
+<use href="#blade" transform="rotate(15)"/>
+<use href="#blade" transform="rotate(30)"/>
+<use href="#blade" transform="rotate(45)"/>
+<use href="#blade" transform="rotate(60)"/>
+<use href="#blade" transform="rotate(75)"/>
+<use href="#blade" transform="rotate(90)"/>
+<use href="#blade" transform="rotate(105)"/>
+<use href="#blade" transform="rotate(120)"/>
+<use href="#blade" transform="rotate(135)"/>
+<use href="#blade" transform="rotate(150)"/>
+<use href="#blade" transform="rotate(165)"/>
+<use href="#blade" transform="rotate(180)"/>
+<use href="#blade" transform="rotate(195)"/>
+<use href="#blade" transform="rotate(210)"/>
+<use href="#blade" transform="rotate(225)"/>
+<use href="#blade" transform="rotate(240)"/>
+<use href="#blade" transform="rotate(255)"/>
+<use href="#blade" transform="rotate(270)"/>
+<use href="#blade" transform="rotate(285)"/>
+<use href="#blade" transform="rotate(300)"/>
+<use href="#blade" transform="rotate(315)"/>
+<use href="#blade" transform="rotate(330)"/>
+<use href="#blade" transform="rotate(345)"/>
+ </g>
+ <circle id="bolt" cy="-81" r="6" stroke="#dfd2d2" fill="#110913"/>
+ <g id="cap">
+  <circle r="110" fill="url(#face)" stroke="#fd7771" stroke-width="4"/>
+  <circle r="99" stroke="#e98f84" fill="none"/>
+  <use href="#bolt" transform="rotate(0)"/>
+<use href="#bolt" transform="rotate(30)"/>
+<use href="#bolt" transform="rotate(60)"/>
+<use href="#bolt" transform="rotate(90)"/>
+<use href="#bolt" transform="rotate(120)"/>
+<use href="#bolt" transform="rotate(150)"/>
+<use href="#bolt" transform="rotate(180)"/>
+<use href="#bolt" transform="rotate(210)"/>
+<use href="#bolt" transform="rotate(240)"/>
+<use href="#bolt" transform="rotate(270)"/>
+<use href="#bolt" transform="rotate(300)"/>
+<use href="#bolt" transform="rotate(330)"/>
+  <circle r="60" stroke="#ff7e66" fill="#1e1014" stroke-width="2"/>
+  <circle r="53" stroke="#a12326" fill="none" stroke-width="9"/>
+ </g>
+</defs>
+<path fill="url(#black)" d="M0 0H1200V800H0z"/>
+<path fill="url(#grid)" opacity=".43" d="M0 0H1200V800H0z"/>
+<g transform="translate(618 398) rotate(-15)">
+  <g fill="none" stroke="#ab787a" stroke-dasharray="11 7">
+   <path d="M-750-110H720M-750 110H720M-750 0H720M0-410V410"/>
+   <ellipse rx="236" ry="352"/><ellipse cx="279" rx="152" ry="235"/>
+  </g>
+  <path d="M276-164H446q96 163 0 328H276Z" fill="url(#metal)" stroke="#b2a49b"/>
+  <ellipse cx="276" rx="105" ry="164" fill="url(#face)"/>
+  <ellipse cx="276" rx="72" ry="110" fill="#201219"/>
+  <path d="M-430-40H380q46 40 0 80H-430Z" fill="url(#metal)"/>
+  <g transform="scale(.64 1)">
+    <use href="#fan" x="24" opacity=".6"/>
+    <use href="#fan"/>
+    <circle r="318" fill="none" stroke="url(#metal)" stroke-width="12"/>
+    <circle r="320" fill="none" stroke="#f1dede" stroke-width="2"/>
+    <use href="#cap"/>
+  </g>
+  <path d="M-256-112H-207c92 0 92 224 0 224H-256Z" fill="url(#metal)"/>
+  <use href="#cap" transform="translate(-256) scale(.65 1)"/>
+  <ellipse cx="-430" rx="25" ry="40" fill="url(#face)"/>
+  <ellipse cx="-430" rx="14" ry="23" fill="#19090b"/>
+  <g fill="none" stroke="#fb5140" stroke-width="2">
+   <ellipse cx="-524" rx="45" ry="72" stroke-width="9"/>
+   <ellipse cx="-551" rx="45" ry="72"/>
+   <ellipse cx="-516" rx="55" ry="87" stroke-dasharray="1 7"/>
+  </g>
+</g>
+<g stroke="#e3b2ae" fill="none"><path d="M450 255 319 124H129m651 433 99 104h170"/><circle cx="450" cy="255" r="6"/><circle cx="780" cy="557" r="6"/></g>
+<g font-size="18" font-family="monospace" fill="#f0d6ca" letter-spacing="2">
+ <text x="129" y="111">01 / ROTOR</text><text x="884" y="648">02 / BLADE</text>
+</g>
+</svg>
