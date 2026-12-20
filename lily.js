@@ -1,7 +1,8 @@
-// Lycoris radiata. Draw once at display density, then move the cached canvas.
+// Lycoris radiata. Cache each tepal as a transparent, tightly cropped sprite.
+// The stem, six joints and filaments are posed separately on every frame.
 (() => {
   const canvas = document.getElementById('lily');
-  const scale = Math.min(1.75, Math.max(1, (canvas.clientWidth * devicePixelRatio) / 800));
+  const scale = Math.min(1.5, Math.max(.8, (canvas.clientWidth * devicePixelRatio) / 850));
   canvas.width = Math.round(1000 * scale);
   canvas.height = Math.round(1100 * scale);
   const ctx = canvas.getContext('2d');
@@ -39,7 +40,6 @@
   // sections of a twisting ribbon. Its centre, rim and veins reflect different
   // amounts of light. Shade straight into the backing store to avoid hairlines.
   const pixels = ctx.createImageData(canvas.width, canvas.height);
-  const rgba = pixels.data;
   const colors = new Uint32Array(512);
   for (let i = 0; i < 512; i++) {
     const u = i / 255;
@@ -48,11 +48,16 @@
     const b = 6 + 13 * u + 100 * Math.max(0, u - 1);
     colors[i] = (255 << 24) | (b << 16) | (g << 8) | r;
   }
-  const bitmap = new Uint32Array(rgba.buffer);
+  const bitmap = new Uint32Array(pixels.data.buffer);
 
+  let bounds;
   function span(a, b, c, d, light, glint, veins) {
     const x0 = Math.min(a.x, b.x, c.x, d.x), x1 = Math.max(a.x, b.x, c.x, d.x);
     const y0 = Math.min(a.y, b.y, c.y, d.y), y1 = Math.max(a.y, b.y, c.y, d.y);
+    bounds.x = Math.min(bounds.x, x0);
+    bounds.y = Math.min(bounds.y, y0);
+    bounds.right = Math.max(bounds.right, x1);
+    bounds.bottom = Math.max(bounds.bottom, y1);
     // Interpolate across the width, independent of the direction of the curl.
     const dx = (b.x + c.x - d.x - a.x) / 2;
     const dy = (b.y + c.y - d.y - a.y) / 2;
@@ -83,6 +88,7 @@
 
   // Cubic control points are given in the plane of the illustration.
   function petal(points, width, energy, twist = 1) {
+    bounds = { x:canvas.width, y:canvas.height, right:0, bottom:0 };
     const phase = random() * 6.28;
     const veins = Array.from({length:128}, (_, i) =>
       jitter(.082) + .043 * sin(i * .83) + (abs(i - 62) < 3 ? -.13 : 0));
@@ -116,57 +122,45 @@
   }
 
 
-  const stalk = 'M507 556 C513 743 709 815 686 1150';
   const red = gradient(0, 545, 0, 1130, [[0,'#fc241a'],[.23,'#9b130f'],[.65,'#440508'],[1,'#180307']]);
   const wine = gradient(0, 550, 0, 1060, [[0,'#9b1010'],[.25,'#480307'],[.7,'#250405'],[1,'#080406']]);
-  stem(stalk, 17, red, wine);
-  ctx.translate(-7,0);
-  line(stalk, red, 1.8);
-  ctx.translate(2.5,0);
-  line(stalk, wine, 1.4);
-  ctx.translate(-2.5,0);
-  line(stalk, gradient(0,560,0,1020,[[0,'#ff6742'],[.38,'#b01b16'],[1,'#320408']]),.8);
-  ctx.translate(7,0);
   const centers = [[327,434],[431,346],[580,347],[703,422],[525,458],[394,509]];
-  for (const [x,y] of centers) {
-    stem(`M508 576 Q${(x+508)/2 + jitter(26)} ${y+94} ${x} ${y}`, 7, '#c81811', '#720509');
-  }
-  ctx.fillStyle = '#540608';
-  ctx.fill(new Path2D('M505 603Q506 550 468 525Q494 529 509 558Q534 530 563 536Q521 552 512 606Z'));
-  line('M508 590 Q508 561 477 528 M513 580 Q531 542 552 538','#be1d13',1.8);
-
-  function filament(x, y, endX, endY, pull, bend, brightness, width) {
-    const lean = 50 * sin(endX * 13 + endY * 4);
-    const path = `M${x} ${y} C${x+pull} ${y+bend} ${endX+pull*.14+lean} ${endY+152+jitter(83)} ${endX} ${endY}`;
-    ctx.globalAlpha = brightness;
-    line(path, '#580000', width + .9);
-    line(path, gradient(x, y, endX, endY, [[0,'#ba0609'],[.35,'#ff2a1b'],[.84,'#ee1c14'],[1,'#f74124']]), width);
-    ctx.save();
-    ctx.translate(endX,endY);
-    ctx.rotate(jitter(.86) + .36);
-    ctx.fillStyle = '#ed2317';
-    ctx.beginPath();
-    ctx.ellipse(0,0,2.1*width,6*width,0,0,2*PI);
-    ctx.fill();
-    line('M-1 -5Q-4 0 -1 4','#ff8962',.95);
-    ctx.restore();
-    ctx.globalAlpha = 1;
-  }
+  const joints = centers.map(([x,y]) => ({x,y,bend:jitter(26)}));
+  const threads = [[],[]];
+  let layer = 0;
   function fan(index, targets, brightness = 1) {
     const [x,y] = centers[index];
     for (const [ex,ey,p,b] of targets) {
-      filament(x+jitter(3),y+jitter(3),ex,ey,p,b,brightness * (.73 + random()*.27), 1.45 + jitter(.38));
+      threads[layer].push({
+        index, dx:jitter(3), dy:jitter(3), ex, ey, pull:p, bend:b,
+        brightness:brightness*(.73 + random()*.27), width:1.45+jitter(.38),
+        lean:50*sin(ex*13+ey*4), arch:152+jitter(83), turn:jitter(.86)+.36,
+        color:gradient(x,y,ex,ey,[[0,'#ba0609'],[.35,'#ff2a1b'],[.84,'#ee1c14'],[1,'#f74124']])
+      });
     }
   }
   fan(1,[[204,141,-150,22],[272,99,-122,-16],[340,74,-84,-87],[227,238,-91,80],[376,141,-47,-67]],.64);
   fan(2,[[478,86,-82,-36],[541,42,-30,-131],[615,131,50,-55],[763,183,120,33],[795,244,183,9]],.74);
   fan(3,[[941,270,140,16],[885,210,177,4],[866,385,132,52]],.63);
   fan(0,[[59,281,-127,23],[102,176,-143,-30],[131,313,-120,70]],.6);
-  rgba.set(ctx.getImageData(0,0,canvas.width,canvas.height).data);
+  layer = 1;
 
   // The six florets are deliberately asymmetric, from the back to the front.
+  const sprites = [];
   function bloom(i, parts) {
-    for (const [w, light, ...path] of parts) petal([...centers[i], ...path], w, light);
+    for (const [w, light, ...path] of parts) {
+      petal([...centers[i], ...path], w, light);
+      const x = Math.floor(bounds.x), y = Math.floor(bounds.y);
+      const img = document.createElement('canvas');
+      img.width = Math.ceil(bounds.right)-x+1;
+      img.height = Math.ceil(bounds.bottom)-y+1;
+      img.getContext('2d').putImageData(pixels,-x,-y,x,y,img.width,img.height);
+      sprites.push({i, img, x:x/scale-centers[i][0], y:y/scale-centers[i][1]});
+      for (let row=y;row<y+img.height;row++) {
+        const offset = row*canvas.width+x;
+        bitmap.fill(0,offset,offset+img.width);
+      }
+    }
   }
 
   bloom(1, [
@@ -218,14 +212,140 @@
     [25,1.18, 386,484,310,555,344,623, 366,667,429,638,397,594],
     [19,1.32, 404,528,433,558,415,619, 406,673,346,703,323,666]
   ]);
-  for (let i = 0; i < rgba.length; i += 4) {
-    if (rgba[i+3]) rgba[i] += jitter(12);
-  }
-  ctx.putImageData(pixels, 0, 0);
   fan(1,[[198,211,-178,-9],[315,161,-111,-45],[368,96,-88,-99],[416,114,-52,-148]]);
   fan(2,[[566,88,84,-128],[635,76,103,-166],[705,142,121,-39],[748,105,145,-77]]);
   fan(0,[[51,226,-149,-17],[87,353,-154,21],[128,258,-177,45],[166,167,-135,-28],[183,325,-135,46],[223,244,-97,-19]]);
   fan(3,[[821,185,76,-47],[866,251,109,-58],[914,319,149,58],[937,363,153,50],[907,433,113,163],[787,266,113,-32]]);
   fan(4,[[460,145,-91,-101],[516,103,-28,-108],[593,170,54,-38],[683,206,125,-6],[571,229,125,-94],[649,298,120,56]]);
   fan(5,[[102,401,-176,81],[145,469,-143,123],[178,392,-139,71],[263,296,-105,-14],[270,396,-119,73],[333,215,-83,-41]]);
+
+  const silk = gradient(0,560,0,1020,[[0,'#ff6742'],[.38,'#b01b16'],[1,'#320408']]);
+  function plant(sway, lift) {
+    const stalk = `M${507+sway} ${556+lift} C${513+sway*.8} 743 ${709-sway*.25} 815 686 1150`;
+    stem(stalk, 17, red, wine);
+    ctx.save();
+    ctx.translate(-7,0);
+    line(stalk, red, 1.8);
+    ctx.translate(2.5,0);
+    line(stalk, wine, 1.4);
+    ctx.translate(-2.5,0);
+    line(stalk, silk, .8);
+    ctx.restore();
+    ctx.translate(sway,lift);
+    for (const {x,y,bend} of joints) {
+      stem(`M508 576 Q${(x+508)/2 + bend} ${y+94} ${x} ${y}`,7,'#c81811','#720509');
+    }
+    ctx.fillStyle = '#540608';
+    ctx.fill(new Path2D('M505 603Q506 550 468 525Q494 529 509 558Q534 530 563 536Q521 552 512 606Z'));
+    line('M508 590 Q508 561 477 528 M513 580 Q531 542 552 538','#be1d13',1.8);
+  }
+
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const control = document.querySelector('#lily-pause');
+  let frame, visible = false, paused = false, last = 0, time = 0;
+  let impulse = 0, target = 0, wind = 0, opening = 0;
+
+  function filaments(list, t, breath, active) {
+    for (const s of list) {
+      const joint = joints[s.index];
+      const x = joint.x+s.dx, y = joint.y+s.dy;
+      // The tip lags behind the base as the wave crosses each floret.
+      const phase = s.ex*.012 + s.ey*.009;
+      const flutter = active*(13*sin(t*1.65-phase)+6*sin(t*2.7+phase*2));
+      const ex = s.ex + flutter + (s.ex-500)*breath*.065 + wind*14;
+      const ey = s.ey + active*10*cos(t*1.75+phase) - breath*12;
+      ctx.globalAlpha = s.brightness;
+      const curve = new Path2D();
+      curve.moveTo(x,y);
+      curve.bezierCurveTo(x+s.pull,y+s.bend,ex+s.pull*.14+s.lean-.6*flutter,ey+s.arch,ex,ey);
+      ctx.lineWidth = s.width+.9;
+      ctx.strokeStyle = '#580000';
+      ctx.stroke(curve);
+      ctx.lineWidth = s.width;
+      ctx.strokeStyle = s.color;
+      ctx.stroke(curve);
+      ctx.save();
+      ctx.translate(ex,ey);
+      ctx.rotate(s.turn+.023*flutter);
+      ctx.fillStyle = '#ef291c';
+      ctx.beginPath();
+      ctx.ellipse(0,0,2.1*s.width,6*s.width,0,0,2*PI);
+      ctx.fill();
+      line('M-1 -5Q-4 0 -1 4','#ff966e',.95);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function paint(t) {
+    const active = motion.matches ? 0 : 1;
+    const breath = active*(.58*sin(t*1.48)+opening);
+    const sway = active*(10*sin(t*.93)+5*sin(t*1.7)+wind*8);
+    ctx.clearRect(0,0,1000,1100);
+    ctx.save();
+    centers.forEach(([x,y],i) => {
+      const offset = sin(t*1.4+i*1.7);
+      joints[i].x = x + active*(offset*4 + breath*.09*(x-500));
+      joints[i].y = y + active*(cos(t*1.65+i)*6 - breath*7);
+    });
+    plant(sway, -breath*6);
+    filaments(threads[0],t,breath,active);
+    for (let j=0; j<sprites.length; j++) {
+      const {i,img,x,y} = sprites[j];
+      const curl = active*(.053*sin(t*1.49+j*1.97)+.024*sin(t*2.4+i));
+      ctx.save();
+      ctx.translate(joints[i].x,joints[i].y);
+      ctx.rotate(curl + .024*breath*(i%2 ? 1 : -1));
+      ctx.scale(1+breath*.05,1+curl*.7);
+      ctx.drawImage(img,x,y,img.width/scale,img.height/scale);
+      ctx.restore();
+    }
+    filaments(threads[1],t,breath,active);
+    ctx.restore();
+  }
+
+  function tick(now) {
+    const dt = Math.min((now-last)/1000, .065);
+    if (dt >= 1/36) {
+      time += dt;
+      wind += (target-wind)*dt*2.5;
+      opening += (impulse-opening)*dt*4;
+      impulse *= Math.exp(-dt*1.7);
+      paint(time);
+      last = now;
+    }
+    frame = requestAnimationFrame(tick);
+  }
+
+  function sync() {
+    cancelAnimationFrame(frame);
+    control.hidden = motion.matches;
+    if (motion.matches) wind = opening = impulse = target = 0;
+    paint(time);
+    if (visible && !paused && !motion.matches && !document.hidden) {
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+  }
+
+  control.addEventListener('click', () => {
+    paused = !paused;
+    control.setAttribute('aria-label',paused ? 'Оживить цветок' : 'Остановить движение цветка');
+    control.querySelector('path').setAttribute('d',paused ? 'M6 4v16l13-8Z' : 'M8 5v14M16 5v14');
+    canvas.classList.toggle('still', paused);
+    sync();
+  });
+  const hero = document.getElementById('home');
+  hero.addEventListener('pointermove', event => {
+    if (!paused && !motion.matches) target = 2*event.clientX/innerWidth-1;
+  });
+  hero.addEventListener('pointerleave', () => {target = 0;});
+  hero.addEventListener('pointerdown', event => {
+    if (paused || motion.matches || event.target.closest('button,a,h1,p,.status')) return;
+    impulse = 1;
+  });
+  motion.addEventListener('change',sync);
+  document.addEventListener('visibilitychange',sync);
+  new IntersectionObserver(([entry]) => {visible=entry.isIntersecting;sync();}).observe(canvas);
+  paint(0);
 })();

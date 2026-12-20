@@ -1,10 +1,12 @@
 (() => {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const precise = matchMedia('(hover: hover) and (pointer: fine)');
-  const hero = document.querySelector('.hero');
   const lily = document.querySelector('#lily');
-  const lens = document.querySelector('#lens');
-  const reticle = document.querySelector('#reticle');
+  const toggle = document.querySelector('#petal-switch');
+  const pointer = document.querySelector('#petal-pointer');
+  const tip = document.querySelector('#tip');
+  const thread = document.querySelector('#thread');
+  const pollen = document.querySelector('#pollen');
   const modal = document.querySelector('dialog');
   const drift = document.querySelector('#drift');
   const ctx = drift.getContext('2d');
@@ -109,7 +111,15 @@
   function move() {
     x += (targetX - x)*.24;
     y += (targetY - y)*.24;
-    reticle.style.transform = `translate3d(${x}px,${y}px,0)`;
+    const dx = x-targetX, dy = y-targetY;
+    const damp = 1/(1+Math.hypot(dx,dy)/58);
+    const tx = dx*damp, ty = dy*damp;
+    // The tip stays exactly under the pointer. Only the filament lags.
+    const tailX = 30+tx, tailY = 30+ty;
+    thread.setAttribute('d',`M2 2C5 26 ${34+tx*.7} ${9+ty*.7} ${tailX} ${tailY}`);
+    pollen.setAttribute('cx',tailX);
+    pollen.setAttribute('cy',tailY);
+    tip.style.transform = `rotate(${(ty-tx)*.48}deg)`;
     tracking = Math.hypot(targetX-x,targetY-y) > .15 ? requestAnimationFrame(move) : 0;
   }
   function resetPointer() {
@@ -119,30 +129,31 @@
     cancelAnimationFrame(tracking);
     tracking = 0;
   }
-  function syncLens() {
+  function syncPointer() {
     resetPointer();
-    lens.hidden = motion.matches || !precise.matches;
+    toggle.hidden = motion.matches || !precise.matches;
     speed = travel = 0;
     driftPaint();
   }
-  precise.addEventListener('change', syncLens);
-  motion.addEventListener('change', syncLens);
-  lens.addEventListener('click', () => {
-    const on = lens.getAttribute('aria-pressed') !== 'true';
-    lens.setAttribute('aria-pressed',String(on));
-    lens.querySelector('b').textContent = on ? 'on' : 'off';
+  precise.addEventListener('change', syncPointer);
+  motion.addEventListener('change', syncPointer);
+  toggle.addEventListener('click', () => {
+    const on = toggle.getAttribute('aria-pressed') !== 'true';
+    toggle.setAttribute('aria-pressed',String(on));
+    toggle.querySelector('b').textContent = on ? 'вкл' : 'выкл';
     resetPointer();
   });
   document.addEventListener('pointermove', event => {
     if (!precise.matches || motion.matches || modal.open || event.pointerType === 'touch') return;
     const {clientX:cx,clientY:cy} = event;
     if (scrollY < height) lily.style.translate = `${(cx/width - .5)*-20}px ${(cy/height - .5)*-14}px`;
-    if (lens.getAttribute('aria-pressed') !== 'true') return;
+    if (toggle.getAttribute('aria-pressed') !== 'true') return;
     targetX = cx;
     targetY = cy;
     x ??= cx;
     y ??= cy;
-    reticle.classList.toggle('hot', !!event.target.closest('a,button'));
+    pointer.style.transform = `translate3d(${cx}px,${cy}px,0)`;
+    pointer.classList.toggle('hot', !!event.target.closest('a,button,.project'));
     document.documentElement.classList.add('tracking');
     if (!tracking) move();
   });
@@ -150,7 +161,7 @@
   document.addEventListener('keydown',resetPointer);
   addEventListener('blur',resetPointer);
   new MutationObserver(resetPointer).observe(modal,{attributes:true,attributeFilter:['open']});
-  syncLens();
+  syncPointer();
 
   function wave(event) {
     const el = event.target.closest('.ripple');
@@ -173,88 +184,123 @@
   document.addEventListener('click',wave);
 })();
 
-// Attach drops to ink found in a rasterized copy of the actual signature.
-// The visible lettering remains selectable HTML.
-(() => {
-  const canvas = document.getElementById('blood');
-  const word = document.querySelector('.signature span');
+// Find the bottom of real strokes after fonts load. The small visible canvas
+// only covers the lower edge and the falling area below each line of text.
+function attachDrops(label) {
+  const word = label.querySelector('span');
+  const signature = label.classList.contains('signature');
   const marker = document.createElement('i');
   marker.style.display = 'inline-block';
-  word.after(marker);
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden','true');
+  label.append(marker,canvas);
   const ctx = canvas.getContext('2d');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  let drops = [], visible = false, frame, width, height, size;
+  let drops = [], visible = false, frame, last = 0, width, height;
+
   function layout() {
     const style = getComputedStyle(word);
-    size = parseFloat(style.fontSize);
-    width = word.parentElement.offsetWidth;
-    height = size + 56;
-    canvas.width = width * 2;
-    canvas.height = height * 2;
-    canvas.style.width = width + 'px';
-    canvas.style.height = height + 'px';
+    const size = parseFloat(style.fontSize);
+    const text = word.textContent;
+    width = label.offsetWidth;
+    const mask = document.createElement('canvas');
+    mask.width = 2*width;
+    mask.height = 2*label.offsetHeight;
+    const stencil = mask.getContext('2d');
+    stencil.scale(2,2);
+    stencil.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    stencil.letterSpacing = style.letterSpacing;
+    stencil.fillText(text,0,marker.offsetTop);
+    const rgba = stencil.getImageData(0,0,mask.width,mask.height).data;
+    const start = Math.floor(marker.offsetTop-size*.18);
+    const space = signature ? 47 : label.id === 'contact-title' ? 50 : 37;
+    height = label.offsetHeight - start + space;
+    canvas.width = width*2;
+    canvas.height = height*2;
+    canvas.style.cssText = `width:${width}px;height:${height}px;top:${start}px`;
     ctx.scale(2,2);
-    ctx.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
-    ctx.letterSpacing = style.letterSpacing;
-    ctx.fillText(word.textContent,0,marker.offsetTop);
-    const data = ctx.getImageData(0,0,canvas.width,canvas.height).data;
-    drops = [0,2,5,6,8,10].map((i,k) => {
-      const x0 = ctx.measureText(word.textContent.slice(0,i)).width;
-      const x1 = ctx.measureText(word.textContent.slice(0,i+1)).width;
-      let x = (x0+x1)/2, y = 0;
-      for (let px=Math.round(2*x0+size*.27);px<=2*x1-size*.19;px++) {
-        for (let py=Math.floor(2*size*1.15);py>0;py--) {
-          if (data[(py*canvas.width+px)*4+3] > 170) {
-            if (py > y*2) {y=py/2;x=px/2;}
-            break;
-          }
+
+    const isInk = (x,y) => rgba[(y*mask.width+x)*4+3]>165;
+    drops = [];
+    for (let i=0;i<text.length;i++) {
+      if (text[i]===' ' || (i%4 === 1 && text[i]!=='?')) continue;
+      const left = stencil.measureText(text.slice(0,i)).width;
+      const right = stencil.measureText(text.slice(0,i+1)).width;
+      const preferred = left+(right-left)*(.5+.18*Math.sin(i*17));
+      let best = -Infinity, x, y;
+      for (let px = Math.ceil(2*left+2); px<right*2-1; px++) {
+        for (let py = mask.height-1; py>2*start; py--) {
+          if (!isInk(px,py)) continue;
+          // Prefer the middle of solid strokes, including descenders.
+          const side = Math.max(2,Math.round(size*.058));
+          const solid = isInk(px-side,py-2) && isInk(px+side,py-2);
+          const score = py - .19*Math.abs(px-2*preferred) + (solid ? 6 : 0);
+          if (score>best) {best=score; x=px*.5; y=py*.5-start;}
+          break;
         }
       }
-      return {x,y:y-2,r:Math.max(1.45,Math.min(3.9,size*(.04+.018*(k%2)))),k};
-    });
+      if (x==null) continue;
+      const k = drops.length;
+      const r = Math.max(1.45,Math.min(4.4,size*(.037+.013*(k%2))));
+      const length = Math.min(height-y-8, (signature ? 11 : 17) + Math.min(size,90)*.29*(.5+.5*Math.cos(k*11)));
+      drops.push({x,y,r,k,length});
+    }
     sync();
   }
 
   function draw(time) {
+    if (!motion.matches) frame = requestAnimationFrame(draw);
+    if (!motion.matches && time-last < 32) return;
+    last = time;
     ctx.clearRect(0,0,width,height);
-    for (const {x,y,r,k} of drops) {
-      if (y<0) continue;
-      const phase = motion.matches ? .28 : (time/(5400+k*317) + k*.386) % 1;
-      const stretch = Math.min(1,phase/.72);
-      const fall = Math.min(1,Math.max(0,(phase-.72)/.23));
-      const length = r + (10+k%3*5)*stretch*stretch;
-      const b = r * (.42 + .58*stretch);
-      const tip = y + length*(1-Math.sqrt(fall));
-      const neck = Math.max(.35,b*(1-.79*stretch));
-      const fill = ctx.createLinearGradient(x-r,y,x+r,tip+3);
-      fill.addColorStop(0,'#a41717');
-      fill.addColorStop(.65,'#7f0c0e');
-      fill.addColorStop(1,'#450a0a');
-      ctx.fillStyle = fill;
+    for (const {x,y,r,k,length} of drops) {
+      const phase = motion.matches ? .33+.38*(k%2) : (time/(4800+k*277)+k*.382) % 1;
+      const stretch = Math.min(1,phase/.77);
+      const fall = Math.min(1,Math.max(0,(phase-.77)/.19));
+      const size = r*(.53+.47*stretch);
+      const run = r+length*(.14+.86*stretch*stretch);
+      const tip = y+run*(1-.83*Math.sqrt(fall));
+      const neck = Math.max(.49,size*(1-.8*stretch));
+      const dx = Math.sin(k*7.7)*size*.62;
+      const paint = ctx.createLinearGradient(x-r,y,x+r,tip+4);
+      paint.addColorStop(0,signature ? '#a61517' : '#dc2626');
+      paint.addColorStop(.4,'#c01012');
+      paint.addColorStop(.9,'#861014');
+      paint.addColorStop(1,'#5d090b');
+      ctx.fillStyle=paint;
       ctx.beginPath();
-      ctx.moveTo(x-1.6*r,y);
-      ctx.bezierCurveTo(x-neck,y+2,x-neck,tip-2,x-neck,tip);
-      ctx.lineTo(x+neck,tip);
-      ctx.bezierCurveTo(x+neck,tip-2,x+neck,y+2,x+1.6*r,y);
+      ctx.moveTo(x-r*1.6,y-1);
+      ctx.quadraticCurveTo(x,y-r*.87,x+r*1.6,y-1);
+      ctx.bezierCurveTo(x+neck,y+1,x+dx+neck,tip-4,x+dx+neck,tip);
+      ctx.quadraticCurveTo(x+dx,tip+2,x+dx-neck,tip);
+      ctx.bezierCurveTo(x+dx-neck,tip-4,x-neck,y+1,x-r*1.6,y-1);
       ctx.fill();
-      const cy = y+length+55*fall*fall;
-      ctx.globalAlpha = 1-fall*fall;
+      ctx.fillStyle='#ff777466';
+      ctx.fillRect(x-neck*.52,y+1,.6,Math.max(0,(tip-y)*.77));
+      const cy = y+run+(height-y-run+9)*fall*fall;
+      ctx.globalAlpha=1-fall*fall;
+      const bulb = ctx.createRadialGradient(x+dx-size*.35,cy,0,x+dx,cy,size*1.55);
+      bulb.addColorStop(0,'#e42923');
+      bulb.addColorStop(.51,'#aa0b10');
+      bulb.addColorStop(1,'#570407');
+      ctx.fillStyle=bulb;
       ctx.beginPath();
-      ctx.ellipse(x,cy,b,b*(1.5+fall),0,0,Math.PI*2);
+      ctx.ellipse(x+dx,cy,size,size*(1.38+fall),0,0,Math.PI*2);
       ctx.fill();
-      ctx.fillStyle = '#f34038';
+      ctx.fillStyle='#ffb3a5';
       ctx.beginPath();
-      ctx.ellipse(x-b*.44,cy,b*.14,b*.54,0,0,Math.PI*2);
+      ctx.ellipse(x+dx-size*.44,cy-.5,size*.12,size*.45,.09,0,Math.PI*2);
       ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha=1;
     }
-    if (!motion.matches) frame=requestAnimationFrame(draw);
   }
   function sync() {
     cancelAnimationFrame(frame);
+    last = 0;
     if (visible && drops.length) draw(performance.now());
   }
   motion.addEventListener('change',sync);
-  new IntersectionObserver(([entry]) => {visible=entry.isIntersecting;sync();}).observe(canvas);
-  document.fonts.ready.then(() => new ResizeObserver(layout).observe(word.parentElement));
-})();
+  new IntersectionObserver(([entry]) => {visible=entry.isIntersecting;sync();}).observe(label);
+  new ResizeObserver(layout).observe(label);
+}
+document.fonts.ready.then(() => document.querySelectorAll('.bleeds').forEach(attachDrops));

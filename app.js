@@ -27,6 +27,14 @@
     if (!$('.header').contains(e.relatedTarget)) setMenu(false);
   });
 
+  if (projects.length) {
+    $('#cases').hidden = false;
+    $('nav a[href="#cases"]').hidden = false;
+    for (const link of document.querySelectorAll('.skip, .actions .cta, .scroll')) link.href = '#cases';
+    $('.skip').textContent = 'К проектам';
+    $('.actions .cta span').textContent = 'Смотреть кейсы';
+  }
+
   function metrics(item) {
     return '<ul>' + item.metrics.map(value => `<li>${value}</li>`).join('') + '</ul>';
   }
