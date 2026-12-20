@@ -55,10 +55,10 @@ nav [aria-current]::before {position:absolute;left:-15px;top:calc(50% - 3px)}
 [aria-pressed="true"] .waveform i {animation-name:signal;animation-duration:.77s;animation-iteration-count:infinite;animation-direction:alternate}
 @keyframes signal {0%{transform:scaleY(.36)}55%{transform:scaleY(1.26)}100%{transform:scaleY(.6)}}
 #menu {display:none}
-#drift {width:100%;height:100%;position:fixed;inset:0;pointer-events:none;z-index:1}
-.hero {position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse 43% 57% at 72% 53%,#4106087a,transparent),var(--bg)}
+#drift {width:100%;height:100%;height:100lvh;position:fixed;inset:0;pointer-events:none;z-index:1}
+.hero {position:relative;overflow:hidden;overflow:clip;isolation:isolate;background:radial-gradient(ellipse 43% 57% at 72% 53%,#4106087a,transparent),var(--bg)}
 .hero-in {display:flex;align-items:center;min-height:max(100svh,680px);padding-block:108px 90px;z-index:2;pointer-events:none}
-.hero-in a,.hero-in button,.intro {pointer-events:auto}
+.hero-in a,.hero-in button,.intro > * {pointer-events:auto}
 .intro {position:relative;width:max-content}
 .status {display:flex;align-items:center;gap:13px;color:#dfd8d9;letter-spacing:.12em;padding-left:3px}
 .status i {width:8px;height:8px;box-shadow:0 0 0 4px #dc262621,0 0 17px #ff2626}
@@ -75,7 +75,11 @@ h1 i {color:#e92120;font-style:normal;margin-left:.02em}
 .social {display:grid;place-items:center;width:40px;height:48px;color:#dfd9d9}
 .social:hover,#sound:hover,#petal-switch:hover,.scroll:hover,footer a:hover,.email a:hover {color:var(--hot)}
 .art {position:absolute;inset:0;margin:auto;width:min(100%,1874px);pointer-events:none}
-#lily {position:absolute;width:min(50.7%,88svh);height:auto;top:50.5%;left:72.7%;transform:translate(-50%,-39%) rotate(-12deg);transform-origin:50% 52%;mix-blend-mode:screen}
+#lily-frame {position:absolute;display:block;width:min(50.7%,88svh);aspect-ratio:10/11;top:50.5%;left:72.7%;transform:translate(-50%,-39%) rotate(-12deg);transform-origin:50% 52%;mix-blend-mode:screen}
+#lily {display:block;width:100%;height:100%;pointer-events:none}
+#flower {position:absolute;inset:5% 3% 35%;border-radius:50%;pointer-events:auto}
+#flower:disabled {pointer-events:none}
+#flower:focus-visible {outline:1px dashed #ffa6a1;outline-offset:3px}
 .annotation {white-space:nowrap;position:absolute;right:-3.4%;top:50%;translate:0 -50%;display:flex;align-items:center;gap:19px;writing-mode:vertical-rl;font-size:10px;letter-spacing:.22em;color:#a09293}
 .annotation i {height:48px;width:1px;background:#852120}
 .annotation svg {color:#eb2827;width:19px;height:74px;stroke-width:1.54}
@@ -91,7 +95,7 @@ h1 i {color:#e92120;font-style:normal;margin-left:.02em}
 
 
 .hero:after {content:"";position:absolute;inset:0;pointer-events:none;background:var(--grain, none);mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
-#lily {transition:translate .6s ease-out;mask-image:linear-gradient(#000 82%,transparent)}
+#lily-frame {transition:translate .6s ease-out;mask-image:linear-gradient(#000 82%,transparent)}
 #petal-switch[hidden] {display:none}
 .ripple {position:relative;isolation:isolate;overflow:hidden}
 .ripple:hover {border-color:#ec4545;box-shadow:0 0 20px #dc262638}
@@ -106,12 +110,12 @@ h1 i {color:#e92120;font-style:normal;margin-left:.02em}
 
 @media(min-aspect-ratio:2/1) and (min-width:1400px) {
   .hero-in {min-height:min(50vw,930px)}
-  #lily {width:50%}
+  #lily-frame {width:50%}
   h1 {font-size:min(9.6vw,185px)}
 }
 @media(min-width:721px) and (max-aspect-ratio:6/5) {
   .hero-in {min-height:clamp(680px,85vw,100svh)}
-  #lily {width:54%;left:75%;top:49%}
+  #lily-frame {width:54%;left:75%;top:49%}
   .annotation {top:76%;gap:9px}
   .annotation i {height:20px}
 }
@@ -144,7 +148,7 @@ h1 i {color:#e92120;font-style:normal;margin-left:.02em}
   .status {font-size:10px;letter-spacing:.1em}
   h1 {font-size:min(21.9vw,123px);margin:21px 0 0 -.022em}
   .art {height:100%;width:100%}
-  #lily {top:calc(50% + min(21.9vw,123px) - 12px);left:53%;width:min(87vw,425px);transform:translate(-50%,-35%) rotate(-13deg);mask-image:linear-gradient(#000 65%,transparent 90%)}
+  #lily-frame {top:calc(50% + min(21.9vw,123px) - 12px);left:53%;width:min(87vw,425px);transform:translate(-50%,-35%) rotate(-13deg);mask-image:linear-gradient(#000 65%,transparent 90%)}
   .annotation {top:57%;right:-3%;font-size:8px;gap:10px}
   .annotation svg {width:13px;height:50px}
   .annotation i {height:22px}
@@ -236,8 +240,8 @@ footer a {gap:8px;font-size:15px}
 footer svg {width:17px}
 .signature {position:relative;font-size:clamp(28px,4.2vw,82px);font-weight:850;letter-spacing:-.06em;margin-right:auto;line-height:1;isolation:isolate}
 .signature span {color:transparent;background:linear-gradient(180deg,#ef4444 0%,#dc2626 44%,#ad151a 70%,#7f1d1d 95%);background-clip:text}
-.bleeds {position:relative;width:fit-content;white-space:nowrap}
-.bleeds canvas {position:absolute;left:0;pointer-events:none}
+.bleeds {position:relative;width:fit-content;isolation:isolate;white-space:nowrap}
+.bleeds canvas {position:absolute;left:0;pointer-events:none;z-index:-1}
 [hidden] {display:none!important}
 
 /* Project reader */
@@ -293,7 +297,7 @@ dialog::backdrop {background:#050305d9;backdrop-filter:blur(8px)}
 @media(prefers-reduced-motion:no-preference) {
   .animate [data-reveal] {opacity:0;translate:0 26px;transition:opacity .55s ease,translate .75s var(--ease)}
   .animate [data-reveal]:is(.in,:focus-within) {opacity:1;translate:none}
-  .intro > *,#lily {animation:enter .75s var(--ease) backwards}
+  .intro > *,#lily-frame {animation:enter .75s var(--ease) backwards}
   .intro h1 {animation-delay:.07s}
   .intro p {animation-delay:.14s}
   .actions {animation-delay:.2s}
@@ -318,20 +322,25 @@ dialog::backdrop {background:#050305d9;backdrop-filter:blur(8px)}
 
 @media (min-width:721px) and (max-height:560px) {
   .header {height:62px}
-  .hero-in {min-height:max(100svh,410px);padding:75px 0 24px}
-  h1 {margin-block:17px;font-size:min(10vw,18vh)}
-  .actions {margin-top:16px}
+  .hero-in {min-height:max(100svh,350px);padding:66px 0 16px}
+  h1 {margin-block:12px;font-size:min(10vw,18svh)}
+  .actions {margin-top:14px}
   .actions .cta {min-height:44px}
   .intro p {font-size:14px}
   .hero-foot .scroll {display:none}
   .hero-foot {bottom:4px;justify-content:flex-end}
   .annotation {font-size:9px;gap:12px}
-  #lily {top:52%;width:min(54%,98svh)}
+  #lily-frame {top:52%;width:min(54%,98svh)}
 }
-@media (max-width:480px) and (max-height:740px) {
-  .hero-in {padding:78px 0 26px;min-height:max(100svh,calc(266px + 104vw))}
-  h1 {font-size:21.3vw;margin-top:16px}
-  .hero .art #lily {top:calc(50% + 21.3vw - 15px);width:80vw}
+@media (max-width:480px) and (max-height:740px), (max-width:720px) and (min-aspect-ratio:11/20) {
+  .header {height:62px}
+  .hero {--title-size:clamp(66px,min(21.3vw,19svh - 38px),123px)}
+  .hero-in {padding:69px 0 22px;min-height:max(100svh,568px)}
+  h1 {font-size:var(--title-size);margin-top:12px}
+  #lily-frame {top:calc(50% + var(--title-size) - 21px);width:clamp(235px,min(76vw,70svh - 162px),425px);mask-image:linear-gradient(#000 63%,transparent 77%)}
+  .annotation {top:54%;gap:6px}
+  .annotation i {height:12px}
+  .annotation svg {height:43px}
   .actions {margin-top:15px}
   .actions .cta {min-height:48px}
 }
@@ -341,20 +350,35 @@ dialog::backdrop {background:#050305d9;backdrop-filter:blur(8px)}
   .intro p {font-size:12.75px}
 }
 
-#lily.still {translate:none!important}
+#lily-frame.still {translate:none!important}
 #lily-pause {position:absolute;bottom:clamp(24px,3.3vh,45px);right:128px;width:44px;height:44px;border-color:#613437;color:#e5cccc;z-index:1}
 #lily-pause svg {width:17px;stroke-width:2}
 @media (max-width:720px) {
-  #lily-pause {bottom:auto;right:calc(-3% - 15px);top:calc(57% + 100px);border-color:transparent}
+  #lily-pause {bottom:auto;right:max(calc(-3% - 15px),-6vw);top:calc(57% + 100px);border-color:transparent}
 }
 @media (min-width:721px) and (max-height:560px) {
-  #lily-pause {bottom:4px;right:100px}
+  #lily-pause {bottom:4px;right:128px}
 }
 @media (min-width:721px) and (hover:none) {
   #lily-pause {right:0}
 }
-@media (max-width:480px) and (max-height:740px) {
-  #lily-pause {top:calc(55% + 102px)}
+@media (max-width:480px) and (max-height:740px), (max-width:720px) and (min-aspect-ratio:11/20) {
+  #lily-pause {top:calc(54% + 83px)}
+}
+@media (min-width:540px) and (max-width:720px) and (min-aspect-ratio:1/1) {
+  :root {--margin:4vw}
+  .header {height:56px}
+  .hero {background:radial-gradient(ellipse 40% 55% at 73% 54%,#4106087a,transparent)}
+  .hero-in {min-height:max(100svh,320px);padding:62px 0 14px}
+  .intro {width:max-content;align-self:center}
+  h1 {font-size:min(9.7vw,17svh);margin-block:11px}
+  .intro p {font-size:clamp(12px,2.1vw,14px);line-height:1.45}
+  .actions {margin-top:12px;gap:4px}
+  .actions .cta {min-height:44px;font-size:13px;gap:10px;padding-inline:14px;margin-right:2px}
+  .social {height:44px}
+  .annotation {display:none}
+  #lily-frame {width:min(48vw,86svh);left:73%;top:54%;transform:translate(-50%,-39%) rotate(-12deg)}
+  #lily-pause {top:auto;right:0;bottom:6px}
 }
 
 h1 {position:relative;isolation:isolate}

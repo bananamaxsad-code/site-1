@@ -1,8 +1,15 @@
 // A small, rotating point cloud. Project on the CPU when WebGL is unavailable.
-(() => {
-  const canvas = document.querySelector('#study');
+// Leave both the geometry and the second GL context out of the initial load.
+new IntersectionObserver(([entry], observer) => {
+  if (!entry.isIntersecting) return;
+  observer.disconnect();
+  startStudy(entry.target);
+}, {rootMargin:'80px'}).observe(document.querySelector('#study'));
+
+function startStudy(canvas) {
   const pause = document.querySelector('#pause');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduced = motion.matches;
   const points = [];
   const {cos, sin, PI} = Math;
   function point(a,r,y,light) {
@@ -28,21 +35,22 @@
   const data = new Float32Array(points);
   const gl = canvas.getContext('webgl',{alpha:true,antialias:false,preserveDrawingBuffer:true});
   const focus = {x:0, y:0, strength:0};
-  let tilt = .49;
-  let draw;
+  let tilt = .49, scale = 1;
+  let draw, lost = false;
 
-  if (gl) {
+  function configureGL() {
     const program = gl.createProgram();
     function shader(type,source) {
       const s = gl.createShader(type);
       gl.shaderSource(s,source);
       gl.compileShader(s);
       gl.attachShader(program,s);
+      gl.deleteShader(s);
     }
     shader(gl.VERTEX_SHADER,`
       attribute vec4 pos;
       uniform float angle;
-      uniform float tilt;
+      uniform float tilt, pointScale;
       uniform vec3 focus;
       varying float light;
       varying float nearTip;
@@ -57,7 +65,7 @@
         screen += nearTip*(delta*.31 + vec2(0.,.04));
         light = pos.w * (.76 + .39*depth);
         gl_Position = vec4(screen,0.,1.);
-        gl_PointSize = 2.6 + 1.5*light + 1.2*nearTip;
+        gl_PointSize = pointScale * (2.6 + 1.5*light + 1.2*nearTip);
       }`);
     shader(gl.FRAGMENT_SHADER,`
       precision mediump float;
@@ -73,6 +81,7 @@
     const angle = gl.getUniformLocation(program,'angle');
     const pitch = gl.getUniformLocation(program,'tilt');
     const pointer = gl.getUniformLocation(program,'focus');
+    const pointScale = gl.getUniformLocation(program,'pointScale');
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
     gl.enableVertexAttribArray(loc);
@@ -84,9 +93,23 @@
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(angle,rotation);
       gl.uniform1f(pitch,tilt);
+      gl.uniform1f(pointScale,scale);
       gl.uniform3f(pointer,focus.x,focus.y,focus.strength);
       gl.drawArrays(gl.POINTS,0,data.length/4);
     };
+  }
+  if (gl) {
+    configureGL();
+    canvas.addEventListener('webglcontextlost',event => {
+      event.preventDefault();
+      lost=true;
+      sync();
+    });
+    canvas.addEventListener('webglcontextrestored',() => {
+      configureGL();
+      lost=false;
+      sync();
+    });
   } else {
     const ctx = canvas.getContext('2d');
     draw = rotation => {
@@ -103,8 +126,9 @@
         const depth=data[i+1]*st+z*ct;
         ctx.fillStyle = near>.45 ? '#ff4f43' : '#f21c19';
         ctx.globalAlpha = Math.min(1,data[i+3]*(.76+.39*depth)+near);
+        const side = (3+near)*scale;
         ctx.fillRect((1+px+dx*near*.31)*canvas.width/2,
-          (1-py-(dy*.31+.04)*near)*canvas.height/2,3+near,3+near);
+          (1-py-(dy*.31+.04)*near)*canvas.height/2,side,side);
       }
     };
   }
@@ -113,20 +137,20 @@
   let hover=false, drag=null, px=0, py=0;
   const clampTilt = value => Math.max(-1.25,Math.min(1.25,value));
   function request() {
-    if (!frame && visible && !document.hidden) frame=requestAnimationFrame(tick);
+    if (!frame && visible && !document.hidden && !lost) frame=requestAnimationFrame(tick);
   }
   function tick(time) {
     frame=0;
     if (time-last < 28) {request();return;}
     const dt=Math.min(.06,(time-last)/1000);
     last=time;
-    const auto=!paused && !motion.matches && drag===null && !hover;
+    const auto=!paused && !reduced && drag===null && !hover;
     if (auto) heading+=dt*.32;
-    const follow=hover && drag===null && !motion.matches;
+    const follow=hover && drag===null && !reduced;
     const yaw=heading+(follow ? px*.86 : 0);
     const targetTilt=clampTilt(pitch+(follow ? py*.61 : 0));
-    const strength=hover && !motion.matches ? 1 : 0;
-    const blend=motion.matches ? 1 : 1-Math.exp(-dt*(drag ? 23 : 8));
+    const strength=hover && !reduced ? 1 : 0;
+    const blend=reduced ? 1 : 1-Math.exp(-dt*(drag ? 23 : 8));
     angle+=(yaw-angle)*blend;
     tilt+=(targetTilt-tilt)*blend;
     focus.x+=(px-focus.x)*blend;
@@ -139,8 +163,8 @@
   function sync() {
     cancelAnimationFrame(frame);
     frame=0;
-    pause.hidden=motion.matches;
-    if (motion.matches) {hover=false;focus.strength=0;}
+    pause.hidden=reduced;
+    if (reduced) {hover=false;focus.strength=0;}
     request();
   }
 
@@ -149,8 +173,8 @@
     px=2*(e.clientX-rect.left)/rect.width-1;
     py=1-2*(e.clientY-rect.top)/rect.height;
   }
-  canvas.addEventListener('pointermove',e => {
-    if (!e.isPrimary || (motion.matches && !drag)) return;
+  function rotate(e) {
+    if (!e.isPrimary || (reduced && !drag)) return;
     locate(e);
     hover=true;
     if (drag) {
@@ -158,7 +182,10 @@
       pitch=clampTilt(drag.tilt+(py-drag.y)*1.5);
     }
     request();
-  });
+  }
+  canvas.addEventListener('pointermove',rotate);
+  // A fast swipe can finish before the browser delivers the last move.
+  canvas.addEventListener('pointerup',e => {if (drag) rotate(e);});
   canvas.addEventListener('pointerdown',e => {
     if (!e.isPrimary || e.button!==0) return;
     locate(e);
@@ -195,17 +222,24 @@
       pitch=tilt;
       hover=false;
       focus.strength=0;
-      draw(angle);
+      if (!lost) draw(angle);
     }
     pause.setAttribute('aria-label',paused ? 'Начать вращение' : 'Остановить вращение');
     pause.querySelector('path').setAttribute('d',paused ? 'M6 4v16l13-8Z' : 'M8 5v14M16 5v14');
     sync();
   };
-  motion.addEventListener('change',sync);
+  motion.addEventListener('change', event => {
+    reduced = event.matches;
+    sync();
+  });
   new IntersectionObserver(([entry]) => {visible=entry.isIntersecting; sync();}).observe(canvas);
   new ResizeObserver(() => {
-    canvas.width=Math.round(canvas.clientWidth*2);
-    canvas.height=Math.round(canvas.clientHeight*2);
+    const w=canvas.clientWidth, h=canvas.clientHeight;
+    if (!w || !h) return;
+    const ratio=Math.min(2,Math.sqrt(650000/(w*h)));
+    scale=ratio/2;
+    canvas.width=Math.round(w*ratio);
+    canvas.height=Math.round(h*ratio);
     sync();
   }).observe(canvas);
-})();
+}

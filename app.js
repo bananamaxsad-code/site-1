@@ -9,23 +9,29 @@
   let current = 0;
   const mode = () => grid.dataset.view;
 
+  const menu = $('#menu');
+  const navigation = $('#navigation');
+  const header = $('.header');
   function setMenu(open) {
-    $('#menu').setAttribute('aria-expanded',String(open));
-    $('#navigation').classList.toggle('open',open);
+    if (navigation.classList.contains('open') === open) return;
+    menu.setAttribute('aria-expanded',String(open));
+    navigation.classList.toggle('open',open);
+    if (open) navigation.querySelector('a:not([hidden])').focus({preventScroll:true});
   }
-  $('#menu').onclick = () => setMenu(!$('#navigation').classList.contains('open'));
+  menu.onclick = () => setMenu(!navigation.classList.contains('open'));
   document.addEventListener('click', e => {
-    if (!e.target.closest('#menu')) setMenu(false);
+    if (!menu.contains(e.target)) setMenu(false);
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && $('#navigation').classList.contains('open')) {
+    if (e.key === 'Escape' && navigation.classList.contains('open')) {
       setMenu(false);
-      $('#menu').focus();
+      menu.focus();
     }
   });
-  $('.header').addEventListener('focusout', e => {
-    if (!$('.header').contains(e.relatedTarget)) setMenu(false);
+  document.addEventListener('focusin', e => {
+    if (!header.contains(e.target)) setMenu(false);
   });
+  matchMedia('(max-width: 720px)').addEventListener('change', () => setMenu(false));
 
   if (projects.length) {
     $('#cases').hidden = false;

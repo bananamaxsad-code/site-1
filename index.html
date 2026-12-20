@@ -16,6 +16,7 @@
   <script src="app.js" defer></script>
   <script src="study.js" defer></script>
   <script src="effects.js" defer></script>
+  <script src="drops.js" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -47,8 +48,11 @@
   </header>
   <main>
     <section id="home" class="hero" aria-label="Обо мне">
-      <div class="art" aria-hidden="true">
-        <canvas id="lily" width="1000" height="1100"></canvas>
+      <div class="art">
+        <div id="lily-frame">
+          <canvas id="lily" width="1000" height="1100" aria-hidden="true"></canvas>
+          <button id="flower" type="button" aria-label="Рассыпать ликорис на лепестки и собрать обратно"></button>
+        </div>
       </div>
       <div class="wrap hero-in">
         <div class="intro">

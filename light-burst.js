@@ -26,6 +26,7 @@
     uniform sampler2D letters;
     uniform vec2 resolution, origin;
     uniform float seconds, grow;
+    uniform vec3 weights[12];
     out vec4 glow;
 
     float rand(vec2 p) {
@@ -49,22 +50,18 @@
       vec2 px = delta*resolution;
       float sector = atan(px.y,px.x)*7.639437+24.;
       float power = rays(sector+seconds*.24, seconds*.4);
+      // One shared radial sample per step. Channel-specific weights give the
+      // crimson fringe a longer reach without sampling the mask three times.
       float offset = rand(gl_FragCoord.xy);
       vec3 sum = vec3(0.);
-      float weight = 0.;
-      for (int n=0;n<16;n++) {
-        float k = (float(n)+offset)/16.;
-        float w = exp(-3.2*k);
-        vec2 d = delta * grow * k;
-        vec3 mask = vec3(texture(letters,uv-d*.56).a,
-                         texture(letters,uv-d*.42).a,
-                         texture(letters,uv-d*.36).a);
-        sum += w*smoothstep(vec3(.35),vec3(1.),mask);
-        weight += w;
+      for (int n=0;n<12;n++) {
+        float k = (float(n)+offset)/12.;
+        float lit = texture(letters,uv-delta*(grow*.56*k*k)).a;
+        sum += weights[n] * smoothstep(.3,1.,lit);
       }
       float edge = max(abs(uv.x-.5),abs(uv.y-.5));
       float strength = (.14+1.15*power*power)*(1.-smoothstep(.36,.5,edge));
-      vec3 rgb = min(sum * strength / weight, vec3(1.)) * vec3(1.,.28,.24);
+      vec3 rgb = min(sum * strength, vec3(1.)) * vec3(1.,.28,.24);
       glow = vec4(rgb, max(rgb.r,max(rgb.g,rgb.b)));
     }`);
   gl.linkProgram(program);
@@ -77,21 +74,47 @@
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  // Quadratic spacing keeps the densest samples right next to each glyph.
+  const weights = new Float32Array(36);
+  [.56,.42,.36].forEach((extent,c) => {
+    let total = 0;
+    for (let i=0;i<12;i++) {
+      const t = (i+.5)/12;
+      const distance = .56*t*t/extent;
+      const w = distance < 1 ? t*Math.exp(-3.2*distance) : 0;
+      weights[i*3+c] = w;
+      total += w;
+    }
+    for (let i=0;i<12;i++) weights[i*3+c] /= total;
+  });
+  gl.uniform3fv(param('weights[0]'),weights);
   const mask = document.createElement('canvas');
   const context = mask.getContext('2d');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduced = motion.matches;
+  const resolution = param('resolution');
+  const compact = matchMedia('(max-width: 720px), (pointer: coarse)');
   title.prepend(canvas);
+
+  let density = 1, slowFrames = 0;
+  function sizeBuffer() {
+    // Limit the pixel budget independently of the phone's physical DPR.
+    const budget = compact.matches ? 90000 : 226000;
+    const detail = Math.min(.72,Math.sqrt(budget/(mask.width*mask.height))) * density;
+    canvas.width = Math.max(1,Math.round(mask.width*detail));
+    canvas.height = Math.max(1,Math.round(mask.height*detail));
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.uniform2f(resolution,canvas.width,canvas.height);
+  }
 
   function rasterize() {
     const w = canvas.offsetWidth, h = canvas.offsetHeight;
-    if (!w || !h) return;
-    const detail = Math.min(devicePixelRatio*.5,720/w);
-    canvas.width = Math.round(w*detail);
-    canvas.height = Math.round(h*detail);
-    gl.viewport(0,0,canvas.width,canvas.height);
-    gl.uniform2f(param('resolution'),canvas.width,canvas.height);
+    if (!w || !h || !canvas.isConnected) return;
     mask.width = w;
     mask.height = h;
+    density = 1;
+    slowFrames = 0;
+    sizeBuffer();
     context.fillStyle = '#fff';
     for (const line of title.querySelectorAll('span')) {
       const css = getComputedStyle(line);
@@ -110,33 +133,47 @@
   let x=.5, y=.5, tx=.5, ty=.5, elapsed=0, last=0, frame, visible=false;
   function draw(time) {
     const dt = Math.min((time-last)/1000,.1);
-    if (dt >= 1/30 || motion.matches) {
+    // Keep cadence synchronized with the display. Skip only the redundant
+    // callbacks on displays above 100 Hz, without accumulating a time error.
+    if (dt >= .010 || reduced) {
+      if (dt>.023 && density>.63 && elapsed>.5) {
+        if (++slowFrames === 8) {
+          density *= .79;
+          sizeBuffer();
+          slowFrames = 0;
+        }
+      } else {
+        slowFrames = Math.max(0,slowFrames-1);
+      }
       elapsed += dt;
       last = time;
-      const follow = 1-Math.exp(-6*dt);
+      const follow = 1-Math.exp(-11*dt);
       x += (tx-x)*follow;
       y += (ty-y)*follow;
-      gl.uniform2f(center, motion.matches ? .5 : x, motion.matches ? .5 : y);
-      gl.uniform1f(clock, motion.matches ? 0 : elapsed);
-      gl.uniform1f(progress,motion.matches ? 1 : 1-Math.max(0,1-elapsed/.9)**3);
+      gl.uniform2f(center, reduced ? .5 : x, reduced ? .5 : y);
+      gl.uniform1f(clock, reduced ? 0 : elapsed);
+      gl.uniform1f(progress,reduced ? 1 : 1-Math.max(0,1-elapsed/.9)**3);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
-    if (!motion.matches) frame = requestAnimationFrame(draw);
+    if (!reduced) frame = requestAnimationFrame(draw);
   }
   function sync() {
     cancelAnimationFrame(frame);
-    if (!visible || document.hidden) return;
-    last = performance.now()-35;
+    if (!visible || document.hidden || !canvas.isConnected) return;
+    last = performance.now()-17;
     draw(performance.now());
   }
   title.addEventListener('pointermove',e => {
-    if (motion.matches || e.pointerType === 'touch') return;
+    if (reduced || e.pointerType === 'touch') return;
     const box = canvas.getBoundingClientRect();
     tx = (e.clientX-box.left)/box.width;
     ty = 1-(e.clientY-box.top)/box.height;
   });
   title.addEventListener('pointerleave', () => {tx=ty=.5;});
-  motion.addEventListener('change',sync);
+  motion.addEventListener('change', event => {
+    reduced = event.matches;
+    sync();
+  });
   document.addEventListener('visibilitychange',sync);
   canvas.addEventListener('webglcontextlost', () => {
     cancelAnimationFrame(frame);
