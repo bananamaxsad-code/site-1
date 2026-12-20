@@ -231,8 +231,16 @@
 
   pixels = bitmap = null;
   const silk = gradient(0,560,0,1020,[[0,'#ff6742'],[.38,'#b01b16'],[1,'#320408']]);
-  function plant(sway, lift, cover) {
-    const stalk = `M${507+sway} ${556+lift} C${513+sway*.8} 743 ${709-sway*.25} 815 686 1150`;
+  // Trace the actual stem from its base using a subdivision of the cubic.
+  // The head follows the tip while the lower part keeps its silhouette.
+  function plant(sway, lift, cover, reach, spread) {
+    const mix = (a,b) => a+(b-a)*reach;
+    const ax = mix(686,709-sway*.25), ay = mix(1150,815);
+    const bx = mix(709-sway*.25,513+sway*.8), by = mix(815,743);
+    const cx = mix(513+sway*.8,507+sway), cy = mix(743,556+lift);
+    const dx = mix(ax,bx), dy = mix(ay,by);
+    const tipX = mix(dx,mix(bx,cx)), tipY = mix(dy,mix(by,cy));
+    const stalk = `M${tipX} ${tipY} C${dx} ${dy} ${ax} ${ay} 686 1150`;
     ctx.globalAlpha = cover;
     stem(stalk, 17, red, wine);
     ctx.save();
@@ -243,14 +251,35 @@
     ctx.translate(-2.5,0);
     line(stalk, silk, .8);
     ctx.restore();
-    ctx.translate(sway,lift);
+    ctx.translate(tipX-507,tipY-556);
     ctx.globalAlpha = cover*cover;
     for (const {x,y,bend} of joints) {
-      stem(`M508 576 Q${(x+508)/2 + bend} ${y+94} ${x} ${y}`,7,'#c81811','#720509');
+      stem(`M508 576 Q${(x+508)/2 + bend*spread} ${y+94*spread} ${x} ${y}`,7,'#c81811','#720509');
     }
     ctx.fillStyle = '#540608';
     ctx.fill(new Path2D('M505 603Q506 550 468 525Q494 529 509 558Q534 530 563 536Q521 552 512 606Z'));
     line('M508 590 Q508 561 477 528 M513 580 Q531 542 552 538','#be1d13',1.8);
+  }
+
+  // The protective bracts separate as the six florets fan out.
+  const bract = new Path2D('M0 9 C-24 -13 -8 -63 5 -96 Q19 -25 0 9Z');
+  const budColor = gradient(-11,-31,10,-35,[[0,'#660309'],[.47,'#fa281b'],[1,'#640208']]);
+  function bud(reach,spread) {
+    ctx.save();
+    ctx.translate(508,559);
+    ctx.rotate((1-reach)*.52);
+    ctx.scale(.3+reach*.7,.2+reach*.8);
+    ctx.globalAlpha=1-spread;
+    for (const side of [-1,0,1]) {
+      ctx.save();
+      ctx.rotate(side*(.15+spread*1.35));
+      if (side) ctx.scale(1,.82);
+      ctx.fillStyle=budColor;
+      ctx.fill(bract);
+      line('M-3 -7 Q-9 -29 4 -90','#ff5936',1.25);
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -259,6 +288,8 @@
   let frame, visible = false, paused = false, last = 0, time = 0;
   let target = 0, wind = 0;
   let flightStart = null;
+  const bloomDuration = 2.45;
+  let age = reduced ? bloomDuration : 0;
   const smooth = value => {
     const u = clamp(value);
     return u*u*(3-2*u);
@@ -272,6 +303,7 @@
     const angle = Math.atan2(centers[i][1]+cy-415, centers[i][0]+cx-500) + jitter(1.08);
     const radius = .48 + random()*.52;
     return {
+      axis:Math.atan2(cx,-cy), unfurl:.61+i*.042+.14*sin(x+y),
       cx, cy, dx:500 + cos(angle)*radius*415 - centers[i][0]-cx,
       dy:414 + sin(angle)*radius*352 - centers[i][1]-cy,
       turn:(random()<.5?-1:1)*(1.55+jitter(.48))*PI,
@@ -295,13 +327,15 @@
     ctx.translate(-f.cx,-f.cy);
   }
 
-  function filaments(list, t, breath, active, cover) {
-    if (cover <= 0) return;
+  function filaments(list, t, breath, active, opacity) {
+    if (opacity <= 0 || age<.87) return;
     for (const s of list) {
       const joint = joints[s.index];
       const x = joint.x+s.dx, y = joint.y+s.dy;
       // The tip lags behind the base as the wave crosses each floret.
       const phase = s.ex*.012 + s.ey*.009;
+      const cover = age>=bloomDuration ? opacity : opacity*smooth((age-1.04-.17*sin(phase))/1.21);
+      if (cover<=0) continue;
       const flutter = active*(13*sin(t*1.65-phase)+6*sin(t*2.7+phase*2));
       const ex = s.ex + flutter + (s.ex-500)*breath*.065 + wind*14;
       const ey = s.ey + active*10*cos(t*1.75+phase) - breath*12;
@@ -347,22 +381,38 @@
     const sway = active*(10*sin(t*.93)+5*sin(t*1.7)+wind*8);
     ctx.clearRect(0,0,1000,1100);
     ctx.save();
+    const reach = 1-(1-clamp(.19+age*.84))**1.85;
+    const spread = smooth((age-.44)/1.01);
     centers.forEach(([x,y],i) => {
       const offset = sin(t*1.4+i*1.7);
-      joints[i].x = x + active*(offset*4 + breath*.09*(x-500));
-      joints[i].y = y + active*(cos(t*1.65+i)*6 - breath*7);
+      const bloom = smooth((age-.43-.055*i)/1.01);
+      joints[i].x = 508 + bloom*(x-508 + active*(offset*4 + breath*.09*(x-500)));
+      joints[i].y = 542 + bloom*(y-542 + active*(cos(t*1.65+i)*6 - breath*7));
     });
-    plant(sway, -breath*6, cover);
+    plant(sway, -breath*6, cover,reach,spread);
+    if (spread<1) bud(reach,spread);
     filaments(threads[0],t,breath,active,cover);
     ctx.globalAlpha = 1;
     for (let j=0; j<sprites.length; j++) {
       const {i,img,x,y} = sprites[j];
+      const f = flights[j];
+      const open = age>=bloomDuration ? 1 : smooth((age-f.unfurl)/1.19);
+      if (open===0) continue;
       const curl = active*(.053*sin(t*1.49+j*1.97)+.024*sin(t*2.4+i));
       ctx.save();
       ctx.translate(joints[i].x,joints[i].y);
       ctx.rotate(curl + .024*breath*(i%2 ? 1 : -1));
       ctx.scale(1+breath*.05,1+curl*.7);
-      if (flightStart!==null) fly(flights[j],flight);
+      if (open<1) {
+        // Unfold each ribbon about its own attachment, first lengthwise
+        // and then across the vein. Leave the finished pose untouched.
+        const arc = sin(open*PI);
+        ctx.rotate(f.axis*(open+.055*arc));
+        ctx.scale(.12+.88*open, .27+.73*open+.14*arc);
+        ctx.rotate(-f.axis);
+        ctx.globalAlpha=smooth(open*5);
+      }
+      if (flightStart!==null) fly(f,flight);
       ctx.drawImage(img,x,y,img.width/scale,img.height/scale);
       ctx.restore();
     }
@@ -372,7 +422,10 @@
 
   function tick(now) {
     const dt = Math.min((now-last)/1000,.065);
-    if (dt >= (flightStart===null ? .026 : .01)) {
+    const entering = age<bloomDuration;
+    if (dt >= (flightStart!==null || entering ? .01 : .026)) {
+      // An early tap can release the petals without waiting for the opening.
+      if (entering) age=Math.min(bloomDuration,age+dt*(flightStart===null ? 1 : 5));
       if (!paused) {
         time += dt;
         wind += (target-wind)*(1-Math.exp(-dt*2.5));
@@ -388,6 +441,7 @@
     control.hidden = reduced;
     flower.disabled = reduced;
     if (reduced) {
+      age = bloomDuration;
       wind = target = 0;
       flightStart = null;
       flower.removeAttribute('aria-busy');

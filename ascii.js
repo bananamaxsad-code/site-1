@@ -7,25 +7,31 @@ class AsciiImage {
 
   constructor(frame) {
     this.frame = frame;
+    this.art = frame.querySelector('.artwork');
     this.img = frame.querySelector('img');
     this.canvas = frame.querySelector('canvas');
     this.ctx = this.canvas.getContext('2d');
     this.readout = frame.querySelector('.resolution');
     this.motion = matchMedia('(prefers-reduced-motion: reduce)');
     this.motion.addEventListener('change', () => this.sync());
+    document.addEventListener('visibilitychange', () => this.sync());
     this.img.addEventListener('load', () => this.render());
     new ResizeObserver(() => {
       cancelAnimationFrame(this.resize);
       this.resize = requestAnimationFrame(() => this.render());
-    }).observe(frame);
+    }).observe(this.art);
     new IntersectionObserver(([entry]) => {
       this.visible = entry.isIntersecting;
+      if (this.visible) this.render();
       this.sync();
     }).observe(frame);
   }
 
   render() {
-    const {clientWidth:w,clientHeight:h} = this.frame;
+    // Defer the glyph pass until the cover enters the viewport. It can
+    // otherwise compete with the flower's first bloom on mobile.
+    if (!this.visible) return;
+    const {clientWidth:w,clientHeight:h} = this.art;
     if (!this.img.naturalWidth || !w || !h) return;
     const mobile = innerWidth <= 720;
     const cols = Math.min(mobile ? 74 : 144, Math.ceil(w/(mobile ? 5.6 : 5.25)));
@@ -81,7 +87,7 @@ class AsciiImage {
 
   sync() {
     clearInterval(this.timer);
-    if (!this.visible || this.motion.matches || !this.matrix || this.hidden) return;
+    if (document.hidden || !this.visible || this.motion.matches || !this.matrix || this.hidden) return;
     const matrix = this.matrix;
     this.timer = setInterval(() => {
       // Vary adjacent shades without resampling the source.

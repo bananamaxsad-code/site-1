@@ -38,41 +38,59 @@
     $('nav a[href="#cases"]').hidden = false;
     for (const link of document.querySelectorAll('.skip, .actions .cta, .scroll')) link.href = '#cases';
     $('.skip').textContent = 'К проектам';
-    $('.actions .cta span').textContent = 'Смотреть кейсы';
+    $('.actions .cta span').textContent = 'Мои проекты';
   }
 
   function metrics(item) {
-    return '<ul>' + item.metrics.map(value => `<li>${value}</li>`).join('') + '</ul>';
+    return '<ul class="metrics">' + item.metrics.map(value => `<li>${value}</li>`).join('') + '</ul>';
+  }
+  function website(item) {
+    return item.url ? `<a href="${item.url}" class="visit ripple" target="_blank" rel="noopener noreferrer"
+      aria-label="Открыть сайт «${item.title}» в новой вкладке">На сайт <svg aria-hidden="true"><use href="#external"/></svg></a>` : '';
   }
   $('#case-title sup').textContent = '(' + String(projects.length).padStart(2,'0') + ')';
   const previews = projects.map((item,i) => {
     const card = document.createElement('article');
     card.className = 'project';
     card.dataset.reveal = '';
+    card.setAttribute('aria-labelledby','project-'+i);
     card.innerHTML = `
-      <div class="preview" aria-hidden="true">
-        <img loading="lazy" src="${item.cover}" alt="">
-        <canvas></canvas>
-        <div class="telemetry micro"><span>ASCII / <b class="resolution"></b></span><span>${item.year}</span></div>
+      <div class="preview${item.screens ? ' screen-frame' : ''}" aria-hidden="true">
+        <div class="artwork">
+          <img loading="lazy" decoding="async" fetchpriority="low" src="${item.cover}" alt="">
+          <canvas></canvas>
+        </div>
+        <div class="telemetry micro"><span>ASCII / <b class="resolution"></b></span><span>${item.stack[0]}</span></div>
       </div>
       <div class="card-info">
-        <div class="micro"><span class="index">[${number(i)}]</span> ${item.category}</div>
-        <h3>${item.title}</h3>
-        <div class="preview-copy"><p>${item.role}</p></div>
+        <div class="project-heading">
+          <h3 id="project-${i}">${item.title}</h3>
+          <span class="index micro">[${number(i)}]</span>
+        </div>
+        <div class="project-kind micro">${item.category} · ${item.role}</div>
+        <div class="preview-copy"><p>${item.summary || item.role}</p></div>
         <div class="raw-copy"><p>${item.pipeline}</p><small>${item.stack.join(' / ')}</small></div>
         ${metrics(item)}
-        <button class="open-case ripple" aria-haspopup="dialog" aria-label="Открыть разбор — ${item.title}">
-          <span>Разбор кейса</span><svg><use href="#external"/></svg>
-        </button>
+        <div class="case-actions">
+          <button class="open-case ripple" aria-haspopup="dialog" aria-controls="case-modal" aria-label="Разбор проекта «${item.title}»">
+            Разбор проекта <svg aria-hidden="true"><use href="#arrow"/></svg>
+          </button>
+          ${website(item)}
+        </div>
       </div>`;
     grid.append(card);
     const ascii = new AsciiImage(card.querySelector('.preview'));
-    card.addEventListener('click',() => openCase(i));
-    const sync = () => {
-      ascii.hidden = mode() === 'case' || (mode() === 'auto' && card.matches(':hover,:focus-within'));
+    card.addEventListener('click', e => {
+      if (e.target.closest('a') || (!e.target.closest('button') && getSelection()?.isCollapsed === false)) return;
+      openCase(i);
+    });
+    function sync() {
+      ascii.hidden = dialog.open || mode() === 'case' || (mode() === 'auto' && card.matches(':hover,:focus-within'));
       ascii.sync();
-    };
-    for (const ev of ['pointerenter','pointerleave','focusin','focusout']) card.addEventListener(ev,sync);
+    }
+    for (const ev of ['pointerenter','pointerleave','focusin','focusout']) {
+      card.addEventListener(ev, () => requestAnimationFrame(sync));
+    }
     return sync;
   });
 
@@ -101,25 +119,79 @@
     return `<svg class="bud" aria-hidden="true" viewBox="-156 -150 312 190">${parts.join('')}</svg>`;
   }
 
+  function exchange(coins) {
+    if (!coins?.length) return '';
+    const values = coins.map(label => `<span><svg aria-hidden="true"><use href="#coin"/></svg>${label}</span>`);
+    return `<figure class="exchange">
+      <figcaption>Курс монет в игре</figcaption>
+      <div>${values.join('<b>=</b>')}</div>
+    </figure>`;
+  }
+
+  function gallery(item) {
+    const screens = [{label:'Главная',src:item.cover,alt:item.alt},...item.screens];
+    const picker = document.createElement('div');
+    picker.className = 'shot-tabs';
+    picker.setAttribute('role','group');
+    picker.setAttribute('aria-label','Экраны сайта');
+    const image = content.querySelector('.modal-art img');
+    const buttons = screens.map((screen,i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ripple';
+      button.textContent = screen.label;
+      button.setAttribute('aria-pressed',String(i === 0));
+      button.onclick = () => {
+        buttons.forEach(b => b.setAttribute('aria-pressed',String(b===button)));
+        image.parentNode.href = screen.src;
+        image.src = screen.src;
+        image.alt = screen.alt;
+      };
+      picker.append(button);
+      return button;
+    });
+    image.closest('figure').before(picker);
+  }
+
+  let opener;
   function openCase(i) {
     current = i;
     const item = projects[i];
-    $('.modal-top span').textContent = '[' + number(i) + ']   ' + item.category + ' / ' + item.year;
+    $('.modal-top span').textContent = `[${number(i)}]  ${item.category} / ${item.role}`;
     content.innerHTML = `
-      <h2 id="modal-title">${item.title}</h2>
-      <p>${item.role}</p>
-      <div class="modal-art"><img src="${item.cover}" alt="${item.alt}">${bloom()}</div>
+      <div class="modal-heading">
+        <h2 id="modal-title">${item.title}</h2>
+        ${website(item)}
+      </div>
+      <p>${item.summary || item.role}</p>
+      <figure class="modal-art">
+        <a href="${item.cover}" target="_blank" rel="noopener" title="Открыть в полном размере">
+          <img src="${item.cover}" alt="${item.alt}">
+        </a>
+        ${item.caption ? `<figcaption>${item.caption}</figcaption>` : ''}
+        ${bloom()}
+      </figure>
       ${metrics(item)}
       <h3>Задача</h3><p>${item.task}</p>
-      <h3>Моя работа</h3><p>${item.work}</p>
-      <h3>Результат</h3><p>${item.result}</p>
+      <h3>Как это устроено</h3><p>${item.work}</p>
+      <h3>${item.example || 'Результат'}</h3><p>${item.result}</p>
+      ${exchange(item.exchange)}
       <small>${item.stack.join(' / ')}</small>`;
-    if (!dialog.open) dialog.showModal();
+    if (item.screens?.length) gallery(item);
+    if (!dialog.open) {
+      opener = grid.children[i].querySelector('.open-case');
+      dialog.showModal();
+      previews.forEach(sync => sync());
+    }
     dialog.scrollTop = 0;
     close.focus({preventScroll:true});
   }
   close.onclick = () => dialog.close();
   dialog.addEventListener('click',e => { if (e.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => {
+    opener?.focus({preventScroll:true});
+    previews.forEach(sync => sync());
+  });
   $('#next-case').onclick = () => openCase((current+1)%projects.length);
   $('#next-case').hidden = projects.length < 2;
 
